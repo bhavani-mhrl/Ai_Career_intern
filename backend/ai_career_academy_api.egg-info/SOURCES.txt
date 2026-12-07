@@ -1,0 +1,8 @@
+pyproject.toml
+ai_career_academy_api.egg-info/PKG-INFO
+ai_career_academy_api.egg-info/SOURCES.txt
+ai_career_academy_api.egg-info/dependency_links.txt
+ai_career_academy_api.egg-info/requires.txt
+ai_career_academy_api.egg-info/top_level.txt
+app/main.py
+tests/test_practice_features.py
