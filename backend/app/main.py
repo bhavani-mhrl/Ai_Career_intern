@@ -24,6 +24,15 @@ from fastapi.middleware.cors import CORSMiddleware
 from passlib.context import CryptContext
 from pydantic import BaseModel, EmailStr, Field, ValidationError
 
+load_dotenv(Path(__file__).resolve().parents[2] / ".env")
+
+frontend_url = os.getenv("FRONTEND_URL", "").strip()
+if frontend_url and "://" not in frontend_url:
+    frontend_url = f"https://{frontend_url}"
+allowed_origins = ["http://localhost:5173", "http://127.0.0.1:5173"]
+if frontend_url:
+    allowed_origins.append(frontend_url.rstrip("/"))
+
 app = FastAPI(
     title="AI Career Academy API",
     version="1.0.0",
@@ -32,15 +41,16 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+    allow_origins=allowed_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
 password_context = CryptContext(schemes=["argon2"], deprecated="auto")
-DATABASE_PATH = Path(__file__).resolve().parent.parent / "career_academy.db"
-load_dotenv(Path(__file__).resolve().parents[2] / ".env")
+DATABASE_PATH = Path(
+    os.getenv("DATABASE_PATH", str(Path(__file__).resolve().parent.parent / "career_academy.db"))
+)
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip() or "gemini-3.5-flash-lite"
 logger = logging.getLogger(__name__)
 

@@ -21,6 +21,12 @@ python -m uvicorn app.main:app --reload
 
 Open `http://127.0.0.1:8000/docs`.
 
+## Deploy on Render
+
+The root `render.yaml` defines the static frontend and a Free-plan FastAPI backend. Push this repository to GitHub, then in Render choose **New → Blueprint**, connect the repository, and apply the blueprint. Render builds the frontend and API separately and wires their URLs together. This zero-cost setup stores SQLite in temporary storage: records can be lost when the free backend spins down, restarts, or redeploys. Render free web services can also take about a minute to wake after inactivity. For durable user data, use a paid persistent disk or move the app to a managed database.
+
+After deployment, optionally set `GEMINI_API_KEY` on the API service to enable Gemini features. Add SMTP settings there if email reminders are needed. Do not set provider secrets on the frontend or in `VITE_*` variables. Account/session authorization is still demo-grade; review the production limitations below before using real user accounts.
+
 ## Configure Gemini
 
 If you do not already have a project-root `.env`, copy `.env.example` to create one; otherwise, add your key to the existing `GEMINI_API_KEY` entry without replacing the file. Create your own key in Google AI Studio. The backend loads this file; the key is never used in or sent from the browser. The default model is `gemini-3.5-flash-lite`; set `GEMINI_MODEL` in `.env` to select another model enabled for your key. Restart the API after changing configuration. The DSA practice runner and AI Speech Mock Interview work without Gemini; the interview's optional adaptive follow-ups use the backend coach endpoint when a server-side key is configured.

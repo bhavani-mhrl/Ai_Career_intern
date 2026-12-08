@@ -1,6 +1,7 @@
 import { handleUnauthorized } from '../auth';
+import { API_BASE } from '../apiConfig';
 
-export const CALENDAR_API_BASE = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000';
+export const CALENDAR_API_BASE = API_BASE;
 
 export async function calendarRequest(path, options = {}) {
   const token = localStorage.getItem('career-academy-token');

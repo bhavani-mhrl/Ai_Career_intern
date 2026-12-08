@@ -2,8 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, BriefcaseBusiness, ChevronRight, Video } from 'lucide-react';
 import { SAMPLE_PROFILES, loadJobProfiles } from './interview/profiles';
-
-const API_BASE = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000';
+import { API_BASE } from './apiConfig';
 
 function useJobProfiles() {
   const [profiles, setProfiles] = useState(SAMPLE_PROFILES);
