@@ -2744,7 +2744,7 @@ def register(payload: RegisterRequest):
     except sqlite3.IntegrityError:
         raise HTTPException(status_code=409, detail="An account with this email already exists") from None
     try:
-        if not send_smtp_email(email, "Welcome to AI Career Academy", "<p>Welcome to AI Career Academy. Your account is ready.</p>"):
+        if not send_email(email, "Welcome to AI Career Academy", "<p>Welcome to AI Career Academy. Your account is ready.</p>"):
             logger.warning("Welcome email was not sent because SMTP is not configured.")
     except (smtplib.SMTPException, OSError, ValueError):
         logger.exception("Welcome email delivery failed for user %s", user_id)
@@ -2960,6 +2960,24 @@ def smtp_delivery_configured() -> bool:
     return True
 
 
+def resend_delivery_configured() -> bool:
+    api_key = os.getenv("RESEND_API_KEY", "").strip()
+    sender = os.getenv("RESEND_FROM", "").strip()
+    return bool(api_key and sender) and not any(
+        "example.com" in value.lower() or value.lower().startswith("your_")
+        for value in (api_key, sender)
+    )
+
+
+def email_delivery_configured() -> bool:
+    provider = os.getenv("EMAIL_PROVIDER", "smtp").strip().lower()
+    if provider == "resend":
+        return resend_delivery_configured()
+    if provider == "smtp":
+        return smtp_delivery_configured()
+    return False
+
+
 def send_smtp_email(recipient: str, subject: str, html: str) -> bool:
     if not recipient or not smtp_delivery_configured():
         logger.error("SMTP email delivery is unavailable because the server configuration is incomplete.")
@@ -2991,6 +3009,43 @@ def send_smtp_email(recipient: str, subject: str, html: str) -> bool:
             server.login(username, password)
             server.send_message(message)
     return True
+
+
+def send_resend_email(recipient: str, subject: str, html: str) -> bool:
+    if not recipient or not resend_delivery_configured():
+        logger.error("Resend email delivery is unavailable because the server configuration is incomplete.")
+        return False
+    payload = json.dumps(
+        {
+            "from": os.getenv("RESEND_FROM", "").strip(),
+            "to": [recipient],
+            "subject": subject,
+            "html": html,
+        }
+    ).encode("utf-8")
+    request = urllib.request.Request(
+        "https://api.resend.com/emails",
+        data=payload,
+        headers={
+            "Authorization": f"Bearer {os.getenv('RESEND_API_KEY', '').strip()}",
+            "Content-Type": "application/json",
+        },
+        method="POST",
+    )
+    with urllib.request.urlopen(request, timeout=15) as response:
+        if not 200 <= response.status < 300:
+            raise OSError(f"Resend returned HTTP {response.status}")
+        response.read()
+    return True
+
+
+def send_email(recipient: str, subject: str, html: str) -> bool:
+    if not recipient or not email_delivery_configured():
+        logger.error("Email delivery is unavailable because the server configuration is incomplete.")
+        return False
+    if os.getenv("EMAIL_PROVIDER", "smtp").strip().lower() == "resend":
+        return send_resend_email(recipient, subject, html)
+    return send_smtp_email(recipient, subject, html)
 
 
 @app.get("/api/notifications")
@@ -3739,7 +3794,7 @@ def get_calendar_settings(authorization: str | None = Header(default=None)):
         "in_app_enabled": bool(preferences["in_app_enabled"]),
         "registered_email": masked_email,
         "email_notifications_enabled": bool(email["notifications_enabled"]) if email else False,
-        "smtp_delivery_ready": smtp_delivery_configured(),
+        "email_delivery_ready": email_delivery_configured(),
     }
 
 
@@ -3771,10 +3826,10 @@ def _mask_email(address: str) -> str:
 @app.post("/api/settings/test-email")
 def send_account_test_email(authorization: str | None = Header(default=None)):
     user = get_calendar_user(authorization)
-    if not smtp_delivery_configured():
+    if not email_delivery_configured():
         raise HTTPException(
             status_code=503,
-            detail="Email delivery is not configured. Set SMTP_HOST, SMTP_PORT, and SMTP_USERNAME/SMTP_PASSWORD in the project .env (SMTP_FROM is optional), then restart the API.",
+            detail="Email delivery is not configured. Set EMAIL_PROVIDER=resend with RESEND_API_KEY and RESEND_FROM, or configure SMTP, then restart the API.",
         )
     with closing(calendar_connection()) as connection, connection:
         ensure_registered_email(connection, user["id"])
@@ -3787,7 +3842,7 @@ def send_account_test_email(authorization: str | None = Header(default=None)):
     if not registered_email["notifications_enabled"]:
         raise HTTPException(status_code=409, detail="Email notifications are disabled for the registered address")
     try:
-        delivered = send_smtp_email(
+        delivered = send_email(
             registered_email["email"],
             "AI Career Academy email test",
             f"<p>Hello {html.escape(user['name'])},</p><p>Your email notification settings are working.</p>",
@@ -3796,10 +3851,10 @@ def send_account_test_email(authorization: str | None = Header(default=None)):
         logger.exception("Test email delivery failed for user %s", user["id"])
         raise HTTPException(
             status_code=502,
-            detail="The mail server rejected the test message. Check the SMTP host, port, TLS mode, username, and app password.",
+            detail="The email provider rejected the test message. Check the provider settings and API logs.",
         ) from None
     if not delivered:
-        raise HTTPException(status_code=502, detail="The mail server did not accept the test message")
+        raise HTTPException(status_code=502, detail="The email provider did not accept the test message")
     return {"sent": True, "registered_email": _mask_email(registered_email["email"])}
 
 
@@ -3961,9 +4016,9 @@ def process_due_calendar_reminders() -> int:
                 f"<p>{description}</p><p>Best wishes,<br>AI Career Academy</p>"
             )
             try:
-                delivered = send_smtp_email(reminder["registered_email"], subject, message_html)
+                delivered = send_email(reminder["registered_email"], subject, message_html)
                 if not delivered:
-                    email_error = "Email delivery is not configured or was rejected by the mail server."
+                    email_error = "Email delivery is not configured or was rejected by the provider."
             except (smtplib.SMTPException, OSError, ValueError) as delivery_error:
                 email_error = str(delivery_error)[:500]
             if email_error:

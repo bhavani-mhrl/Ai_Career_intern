@@ -152,7 +152,7 @@ class CalendarApiTests(unittest.TestCase):
         event = main.create_calendar_event(payload, "Bearer calendar-token-a")
         with closing(main.calendar_connection()) as connection, connection:
             connection.execute("DELETE FROM user_emails WHERE user_id = 'calendar-user-a'")
-        with patch.object(main, "send_smtp_email", return_value=True) as send_email:
+        with patch.object(main, "send_email", return_value=True) as send_email:
             self.assertEqual(main.process_due_calendar_reminders(), 1)
             self.assertEqual(main.process_due_calendar_reminders(), 0)
         send_email.assert_called_once()
@@ -179,7 +179,7 @@ class CalendarApiTests(unittest.TestCase):
         )
         payload, _ = self.event_payload(reminders=[reminder])
         main.create_calendar_event(payload, "Bearer calendar-token-a")
-        with patch.object(main, "send_smtp_email", return_value=True):
+        with patch.object(main, "send_email", return_value=True):
             main.process_due_calendar_reminders()
 
         history = main.get_calendar_notifications(authorization="Bearer calendar-token-a")
@@ -200,7 +200,7 @@ class CalendarApiTests(unittest.TestCase):
         )
         payload, _ = self.event_payload(reminders=[reminder])
         event = main.create_calendar_event(payload, "Bearer calendar-token-a")
-        with patch.object(main, "send_smtp_email", return_value=False):
+        with patch.object(main, "send_email", return_value=False):
             self.assertEqual(main.process_due_calendar_reminders(), 1)
         with closing(main.calendar_connection()) as connection, connection:
             row = connection.execute(
@@ -214,7 +214,7 @@ class CalendarApiTests(unittest.TestCase):
         self.assertEqual(row["notification_status"], "scheduled")
         self.assertEqual(row["attempt_count"], 1)
 
-        with patch.object(main, "send_smtp_email", return_value=True) as send_email:
+        with patch.object(main, "send_email", return_value=True) as send_email:
             self.assertEqual(main.process_due_calendar_reminders(), 1)
             self.assertEqual(main.process_due_calendar_reminders(), 0)
         send_email.assert_called_once()
@@ -255,7 +255,7 @@ class CalendarApiTests(unittest.TestCase):
             main.notifications(None)
         self.assertEqual(error.exception.status_code, 401)
 
-    def test_test_email_uses_registered_email_and_reports_missing_smtp(self):
+    def test_test_email_uses_registered_email_and_reports_missing_provider_config(self):
         with patch.dict(os.environ, {}, clear=True):
             with self.assertRaises(HTTPException) as error:
                 main.send_account_test_email("Bearer calendar-token-a")
@@ -270,12 +270,39 @@ class CalendarApiTests(unittest.TestCase):
         }
         with closing(main.calendar_connection()) as connection, connection:
             connection.execute("DELETE FROM user_emails WHERE user_id = 'calendar-user-a'")
-        with patch.dict(os.environ, smtp_environment, clear=True), patch.object(main, "send_smtp_email", return_value=True) as send_email:
+        with patch.dict(os.environ, smtp_environment, clear=True), patch.object(main, "send_email", return_value=True) as send_email:
             result = main.send_account_test_email("Bearer calendar-token-a")
         self.assertTrue(result["sent"])
         self.assertEqual(result["registered_email"], "s********@example.test")
         send_email.assert_called_once()
         self.assertEqual(send_email.call_args.args[0], "student-a@example.test")
+
+    def test_resend_email_uses_https_api_and_configured_sender(self):
+        resend_environment = {
+            "EMAIL_PROVIDER": "resend",
+            "RESEND_API_KEY": "re_test_api_key",
+            "RESEND_FROM": "onboarding@resend.dev",
+        }
+        with patch.dict(os.environ, resend_environment, clear=True), patch.object(
+            main.urllib.request, "urlopen"
+        ) as urlopen:
+            urlopen.return_value.__enter__.return_value.status = 200
+            settings = main.get_calendar_settings("Bearer calendar-token-a")
+            self.assertTrue(settings["email_delivery_ready"])
+            self.assertTrue(main.send_email("student@example.test", "Test", "<p>Hello</p>"))
+
+        request = urlopen.call_args.args[0]
+        self.assertEqual(request.full_url, "https://api.resend.com/emails")
+        self.assertEqual(dict(request.header_items())["Authorization"], "Bearer re_test_api_key")
+        self.assertEqual(
+            main.json.loads(request.data),
+            {
+                "from": "onboarding@resend.dev",
+                "to": ["student@example.test"],
+                "subject": "Test",
+                "html": "<p>Hello</p>",
+            },
+        )
 
     def test_gmail_app_password_formatting_spaces_are_removed(self):
         smtp_environment = {

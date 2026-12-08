@@ -92,7 +92,7 @@ function eventForm(event, selectedDate, settings) {
     status: event?.status || 'scheduled',
     reminderTypes: reminders.map((item) => item.reminder_type),
     customReminder: reminders.find((item) => item.reminder_type === 'custom')?.local_datetime || '',
-    emailEnabled: reminders.some((item) => item.email_enabled) || (!event && Boolean(settings?.email_reminders_enabled && settings?.smtp_delivery_ready)),
+    emailEnabled: reminders.some((item) => item.email_enabled) || (!event && Boolean(settings?.email_reminders_enabled && settings?.email_delivery_ready)),
   };
 }
 
@@ -152,9 +152,9 @@ function CalendarEventModal({ event, selectedDate, settings, onClose, onSave, sa
               <label key={value}><input type="checkbox" checked={form.reminderTypes.includes(value)} onChange={() => toggleReminder(value)} />{label}</label>
             ))}</div>
             {form.reminderTypes.includes('custom') && <label>Custom reminder time<input type="datetime-local" value={form.customReminder} onChange={(change) => setField('customReminder', change.target.value)} required /></label>}
-            <label className="calendar-email-toggle"><input type="checkbox" checked={form.emailEnabled} disabled={!settings?.smtp_delivery_ready || !settings?.email_reminders_enabled || !settings?.email_notifications_enabled} onChange={(change) => setField('emailEnabled', change.target.checked)} /><span>Email reminder{settings?.registered_email ? ` to ${settings.registered_email}` : ''}</span></label>
-            {settings && !settings.smtp_delivery_ready
-              ? <small className="calendar-muted">Email delivery is not configured on the server. Add SMTP settings to the project .env and restart the API.</small>
+            <label className="calendar-email-toggle"><input type="checkbox" checked={form.emailEnabled} disabled={!settings?.email_delivery_ready || !settings?.email_reminders_enabled || !settings?.email_notifications_enabled} onChange={(change) => setField('emailEnabled', change.target.checked)} /><span>Email reminder{settings?.registered_email ? ` to ${settings.registered_email}` : ''}</span></label>
+            {settings && !settings.email_delivery_ready
+              ? <small className="calendar-muted">Email delivery is not configured on the server. Configure an email provider and restart the API.</small>
               : settings && (!settings.email_reminders_enabled || !settings.email_notifications_enabled) && <small className="calendar-muted">Enable account email reminders and registered-email notifications to send email.</small>}
           </fieldset>
           {error && <p className="form-error" role="alert">{error}</p>}
@@ -443,11 +443,11 @@ export default function CalendarPage() {
         <aside className="calendar-side-panel">
           <details className="calendar-settings-card">
             <summary><div><p className="eyebrow">NOTIFICATIONS</p><h2>Reminder settings</h2></div></summary>
-            <label className="calendar-settings-toggle"><span><strong>Email reminders</strong><small>{settings?.registered_email || 'Uses your registered email'}</small></span><input type="checkbox" checked={Boolean(settings?.email_reminders_enabled)} disabled={settingsSaving || !settings?.email_notifications_enabled || !settings?.smtp_delivery_ready} onChange={(change) => updateEmailSetting(change.target.checked)} /></label>
+            <label className="calendar-settings-toggle"><span><strong>Email reminders</strong><small>{settings?.registered_email || 'Uses your registered email'}</small></span><input type="checkbox" checked={Boolean(settings?.email_reminders_enabled)} disabled={settingsSaving || !settings?.email_notifications_enabled || !settings?.email_delivery_ready} onChange={(change) => updateEmailSetting(change.target.checked)} /></label>
             {settings && !settings.email_notifications_enabled && <p className="calendar-muted">Email notifications are disabled for the registered address. In-app reminders remain available.</p>}
-            {settings && !settings.smtp_delivery_ready && <div className="calendar-email-warning" role="status">
+            {settings && !settings.email_delivery_ready && <div className="calendar-email-warning" role="status">
               <strong>Email reminders need setup</strong>
-              <p>Replace the example SMTP values in the project-root .env with your provider's real settings, then restart the API.</p>
+              <p>Configure an email provider in the API service environment, then restart the API.</p>
               <Link to="/settings?section=email">View email setup</Link>
             </div>}
             <p className="calendar-muted">Scheduled reminders are sent by the API worker, even when this page is closed.</p>

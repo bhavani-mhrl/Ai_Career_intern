@@ -2238,12 +2238,12 @@ function SettingsPage() {
             <div className="account-notice"><strong>{account.name}</strong><span>Signed-in account · {account.email}</span></div>
             <p>Notifications use this registered email address. To protect your account, changing it requires a separate email-verification flow.</p>
             <div className="account-notice">
-              <strong>Email delivery {mailSettings?.smtp_delivery_ready ? 'is configured' : 'is not configured'}</strong>
+              <strong>Email delivery {mailSettings?.email_delivery_ready ? 'is configured' : 'is not configured'}</strong>
               <span>{mailSettings?.registered_email ? `Calendar reminders are addressed to ${mailSettings.registered_email}.` : 'No registered notification email is available for this account.'}</span>
             </div>
-            {!mailSettings?.smtp_delivery_ready && <p className="editor-note">To enable email delivery, configure SMTP_HOST, SMTP_PORT, SMTP_USERNAME, and SMTP_PASSWORD in the backend .env file. SMTP_FROM is optional. Restart the API after updating it.</p>}
+            {!mailSettings?.email_delivery_ready && <p className="editor-note">To use Resend on Render Free, configure EMAIL_PROVIDER=resend, RESEND_API_KEY, and RESEND_FROM in the API service environment, then restart the API.</p>}
             <div className="settings-actions">
-              <button type="button" className="primary-btn" onClick={sendTestEmail} disabled={busy || !mailSettings?.smtp_delivery_ready || !mailSettings?.email_notifications_enabled}>{busy ? 'Sending…' : 'Send test email'}</button>
+              <button type="button" className="primary-btn" onClick={sendTestEmail} disabled={busy || !mailSettings?.email_delivery_ready || !mailSettings?.email_notifications_enabled}>{busy ? 'Sending…' : 'Send test email'}</button>
             </div>
           </>}
         </div>}
