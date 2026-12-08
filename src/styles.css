@@ -95,6 +95,8 @@ button { cursor: pointer; }
 }
 .primary-btn { background: var(--primary); color: #fff; box-shadow: 0 7px 16px rgba(91,75,216,.18); }
 .primary-btn:hover { background: var(--primary-dark); }
+.primary-btn:disabled { opacity: .5; cursor: not-allowed; box-shadow: none; }
+.primary-btn:disabled:hover { background: var(--primary); }
 .secondary-btn { background: #f1efff; color: #5545c4; width: 100%; }
 a.primary-btn, a.secondary-btn { text-decoration: none; }
 
