@@ -11,10 +11,7 @@ services:
       - key: DATABASE_PATH
         value: /tmp/career_academy.db
       - key: FRONTEND_URL
-        fromService:
-          type: web
-          name: ai-career-academy
-          property: host
+        value: https://ai-career-academy.onrender.com
 
   - type: web
     name: ai-career-academy
@@ -23,7 +20,4 @@ services:
     staticPublishPath: dist
     envVars:
       - key: VITE_API_URL
-        fromService:
-          type: web
-          name: ai-career-academy-api
-          property: host
+        value: https://ai-career-academy-api.onrender.com

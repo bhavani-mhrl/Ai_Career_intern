@@ -23,7 +23,7 @@ Open `http://127.0.0.1:8000/docs`.
 
 ## Deploy on Render
 
-The root `render.yaml` defines the static frontend and a Free-plan FastAPI backend. Push this repository to GitHub, then in Render choose **New → Blueprint**, connect the repository, and apply the blueprint. Render builds the frontend and API separately and wires their URLs together. This zero-cost setup stores SQLite in temporary storage: records can be lost when the free backend spins down, restarts, or redeploys. Render free web services can also take about a minute to wake after inactivity. For durable user data, use a paid persistent disk or move the app to a managed database.
+The root `render.yaml` defines the static frontend and a Free-plan FastAPI backend. Push this repository to GitHub, then in Render choose **New → Blueprint**, connect the repository, and apply the blueprint. Render builds the frontend and API separately using their default Render domains. If you rename either service or add a custom domain, update `VITE_API_URL` and `FRONTEND_URL` in the Blueprint. This zero-cost setup stores SQLite in temporary storage: records can be lost when the free backend spins down, restarts, or redeploys. Render free web services can also take about a minute to wake after inactivity. For durable user data, use a paid persistent disk or move the app to a managed database.
 
 After deployment, optionally set `GEMINI_API_KEY` on the API service to enable Gemini features. Add SMTP settings there if email reminders are needed. Do not set provider secrets on the frontend or in `VITE_*` variables. Account/session authorization is still demo-grade; review the production limitations below before using real user accounts.
 
