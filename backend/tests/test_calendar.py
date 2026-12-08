@@ -1,7 +1,9 @@
 from contextlib import closing
+import io
 import os
 import tempfile
 import unittest
+import urllib.error
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
@@ -303,6 +305,28 @@ class CalendarApiTests(unittest.TestCase):
                 "html": "<p>Hello</p>",
             },
         )
+
+    def test_resend_test_sender_rejection_has_actionable_error(self):
+        resend_environment = {
+            "EMAIL_PROVIDER": "resend",
+            "RESEND_API_KEY": "re_test_api_key",
+            "RESEND_FROM": "onboarding@resend.dev",
+        }
+        provider_error = urllib.error.HTTPError(
+            "https://api.resend.com/emails",
+            403,
+            "Forbidden",
+            {},
+            io.BytesIO(b'{"message":"testing emails can only be sent to account owner"}'),
+        )
+        with patch.dict(os.environ, resend_environment, clear=True), patch.object(
+            main.urllib.request, "urlopen", side_effect=provider_error
+        ):
+            with self.assertRaises(main.EmailProviderRejectedError) as error:
+                main.send_email("student@example.test", "Test", "<p>Hello</p>")
+
+        self.assertIn("onboarding@resend.dev", str(error.exception))
+        self.assertIn("Resend account", str(error.exception))
 
     def test_gmail_app_password_formatting_spaces_are_removed(self):
         smtp_environment = {

@@ -3011,6 +3011,10 @@ def send_smtp_email(recipient: str, subject: str, html: str) -> bool:
     return True
 
 
+class EmailProviderRejectedError(RuntimeError):
+    pass
+
+
 def send_resend_email(recipient: str, subject: str, html: str) -> bool:
     if not recipient or not resend_delivery_configured():
         logger.error("Resend email delivery is unavailable because the server configuration is incomplete.")
@@ -3032,10 +3036,29 @@ def send_resend_email(recipient: str, subject: str, html: str) -> bool:
         },
         method="POST",
     )
-    with urllib.request.urlopen(request, timeout=15) as response:
-        if not 200 <= response.status < 300:
-            raise OSError(f"Resend returned HTTP {response.status}")
-        response.read()
+    try:
+        with urllib.request.urlopen(request, timeout=15) as response:
+            if not 200 <= response.status < 300:
+                raise OSError(f"Resend returned HTTP {response.status}")
+            response.read()
+    except urllib.error.HTTPError as error:
+        try:
+            provider_response = error.read().decode("utf-8", errors="replace")[:500]
+        except Exception:
+            provider_response = ""
+        logger.warning(
+            "Resend rejected an email (HTTP %s): %s",
+            error.code,
+            provider_response or "No provider response body",
+        )
+        sender = os.getenv("RESEND_FROM", "").strip()
+        if sender.lower() == "onboarding@resend.dev":
+            raise EmailProviderRejectedError(
+                "Resend rejected the test email. The onboarding@resend.dev test sender can only send to the email address registered with your Resend account. Verify a sending domain and set RESEND_FROM to a sender on that domain."
+            ) from None
+        raise EmailProviderRejectedError(
+            f"Resend rejected the test email (HTTP {error.code}). Check the sender domain, API key, and recipient in Resend."
+        ) from None
     return True
 
 
@@ -3847,6 +3870,9 @@ def send_account_test_email(authorization: str | None = Header(default=None)):
             "AI Career Academy email test",
             f"<p>Hello {html.escape(user['name'])},</p><p>Your email notification settings are working.</p>",
         )
+    except EmailProviderRejectedError as delivery_error:
+        logger.warning("Resend rejected test email for user %s", user["id"])
+        raise HTTPException(status_code=502, detail=str(delivery_error)) from None
     except (smtplib.SMTPException, OSError, ValueError):
         logger.exception("Test email delivery failed for user %s", user["id"])
         raise HTTPException(
