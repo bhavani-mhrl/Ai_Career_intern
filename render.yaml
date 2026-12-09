@@ -13,7 +13,17 @@ services:
       - key: FRONTEND_URL
         value: https://ai-career-academy.onrender.com
       - key: EMAIL_PROVIDER
-        value: resend
+        value: smtp
+      - key: SMTP_HOST
+        value: smtp.gmail.com
+      - key: SMTP_PORT
+        value: "587"
+      - key: SMTP_USE_TLS
+        value: "true"
+      - key: SMTP_USERNAME
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false
 
   - type: web
     name: ai-career-academy

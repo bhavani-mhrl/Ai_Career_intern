@@ -2241,7 +2241,7 @@ function SettingsPage() {
               <strong>Email delivery {mailSettings?.email_delivery_ready ? 'is configured' : 'is not configured'}</strong>
               <span>{mailSettings?.registered_email ? `Calendar reminders are addressed to ${mailSettings.registered_email}.` : 'No registered notification email is available for this account.'}</span>
             </div>
-            {!mailSettings?.email_delivery_ready && <p className="editor-note">To use Resend on Render Free, configure EMAIL_PROVIDER=resend, RESEND_API_KEY, and RESEND_FROM in the API service environment, then restart the API.</p>}
+            {!mailSettings?.email_delivery_ready && <p className="editor-note">Configure SMTP on the backend with EMAIL_PROVIDER=smtp, SMTP_HOST=smtp.gmail.com, SMTP_PORT=587, SMTP_USERNAME (your Gmail address), and SMTP_PASSWORD (a Google App Password). Render Free blocks outbound SMTP, so use a backend host that allows SMTP. Restart the API after changing these settings.</p>}
             <div className="settings-actions">
               <button type="button" className="primary-btn" onClick={sendTestEmail} disabled={busy || !mailSettings?.email_delivery_ready || !mailSettings?.email_notifications_enabled}>{busy ? 'Sending…' : 'Send test email'}</button>
             </div>

@@ -330,6 +330,7 @@ class CalendarApiTests(unittest.TestCase):
 
     def test_gmail_app_password_formatting_spaces_are_removed(self):
         smtp_environment = {
+            "EMAIL_PROVIDER": "smtp",
             "SMTP_HOST": "smtp.gmail.com",
             "SMTP_PORT": "587",
             "SMTP_USERNAME": "academy@gmail.com",
@@ -342,6 +343,26 @@ class CalendarApiTests(unittest.TestCase):
 
         smtp.return_value.__enter__.return_value.login.assert_called_once_with(
             "academy@gmail.com", "abcdefghijklmnop"
+        )
+
+    def test_smtp_provider_sends_through_gmail_without_a_custom_domain(self):
+        smtp_environment = {
+            "EMAIL_PROVIDER": "smtp",
+            "SMTP_HOST": "smtp.gmail.com",
+            "SMTP_PORT": "587",
+            "SMTP_USERNAME": "academy@gmail.com",
+            "SMTP_PASSWORD": "gmail-app-password",
+            "SMTP_USE_TLS": "true",
+        }
+        with patch.dict(os.environ, smtp_environment, clear=True), patch.object(
+            main.smtplib, "SMTP"
+        ) as smtp:
+            self.assertTrue(main.email_delivery_configured())
+            self.assertTrue(main.send_email("student@example.test", "Test", "<p>Hello</p>"))
+
+        smtp.assert_called_once_with("smtp.gmail.com", 587, timeout=15)
+        smtp.return_value.__enter__.return_value.login.assert_called_once_with(
+            "academy@gmail.com", "gmail-app-password"
         )
 
 
