@@ -1,9 +1,7 @@
 from contextlib import closing
-import io
 import os
 import tempfile
 import unittest
-import urllib.error
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
@@ -279,54 +277,22 @@ class CalendarApiTests(unittest.TestCase):
         send_email.assert_called_once()
         self.assertEqual(send_email.call_args.args[0], "student-a@example.test")
 
-    def test_resend_email_uses_https_api_and_configured_sender(self):
-        resend_environment = {
-            "EMAIL_PROVIDER": "resend",
-            "RESEND_API_KEY": "re_test_api_key",
-            "RESEND_FROM": "onboarding@resend.dev",
+    def test_test_email_reports_smtp_delivery_failure(self):
+        smtp_environment = {
+            "SMTP_HOST": "smtp.gmail.com",
+            "SMTP_PORT": "587",
+            "SMTP_USERNAME": "academy@gmail.com",
+            "SMTP_PASSWORD": "gmail-app-password",
         }
-        with patch.dict(os.environ, resend_environment, clear=True), patch.object(
-            main.urllib.request, "urlopen"
-        ) as urlopen:
-            urlopen.return_value.__enter__.return_value.status = 200
-            settings = main.get_calendar_settings("Bearer calendar-token-a")
-            self.assertTrue(settings["email_delivery_ready"])
-            self.assertTrue(main.send_email("student@example.test", "Test", "<p>Hello</p>"))
-
-        request = urlopen.call_args.args[0]
-        self.assertEqual(request.full_url, "https://api.resend.com/emails")
-        self.assertEqual(dict(request.header_items())["Authorization"], "Bearer re_test_api_key")
-        self.assertEqual(
-            main.json.loads(request.data),
-            {
-                "from": "onboarding@resend.dev",
-                "to": ["student@example.test"],
-                "subject": "Test",
-                "html": "<p>Hello</p>",
-            },
-        )
-
-    def test_resend_test_sender_rejection_has_actionable_error(self):
-        resend_environment = {
-            "EMAIL_PROVIDER": "resend",
-            "RESEND_API_KEY": "re_test_api_key",
-            "RESEND_FROM": "onboarding@resend.dev",
-        }
-        provider_error = urllib.error.HTTPError(
-            "https://api.resend.com/emails",
-            403,
-            "Forbidden",
-            {},
-            io.BytesIO(b'{"message":"testing emails can only be sent to account owner"}'),
-        )
-        with patch.dict(os.environ, resend_environment, clear=True), patch.object(
-            main.urllib.request, "urlopen", side_effect=provider_error
+        with patch.dict(os.environ, smtp_environment, clear=True), patch.object(
+            main, "send_email", side_effect=OSError("connection timed out")
         ):
-            with self.assertRaises(main.EmailProviderRejectedError) as error:
-                main.send_email("student@example.test", "Test", "<p>Hello</p>")
+            with self.assertRaises(HTTPException) as error:
+                main.send_account_test_email("Bearer calendar-token-a")
 
-        self.assertIn("onboarding@resend.dev", str(error.exception))
-        self.assertIn("Resend account", str(error.exception))
+        self.assertEqual(error.exception.status_code, 502)
+        self.assertIn("SMTP delivery failed (OSError)", error.exception.detail)
+        self.assertIn("connection timed out", error.exception.detail)
 
     def test_gmail_app_password_formatting_spaces_are_removed(self):
         smtp_environment = {
@@ -347,7 +313,7 @@ class CalendarApiTests(unittest.TestCase):
 
     def test_smtp_provider_sends_through_gmail_without_a_custom_domain(self):
         smtp_environment = {
-            "EMAIL_PROVIDER": "smtp",
+            "EMAIL_PROVIDER": "resend",
             "SMTP_HOST": "smtp.gmail.com",
             "SMTP_PORT": "587",
             "SMTP_USERNAME": "academy@gmail.com",

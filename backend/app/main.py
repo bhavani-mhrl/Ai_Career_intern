@@ -2960,22 +2960,8 @@ def smtp_delivery_configured() -> bool:
     return True
 
 
-def resend_delivery_configured() -> bool:
-    api_key = os.getenv("RESEND_API_KEY", "").strip()
-    sender = os.getenv("RESEND_FROM", "").strip()
-    return bool(api_key and sender) and not any(
-        "example.com" in value.lower() or value.lower().startswith("your_")
-        for value in (api_key, sender)
-    )
-
-
 def email_delivery_configured() -> bool:
-    provider = os.getenv("EMAIL_PROVIDER", "smtp").strip().lower()
-    if provider == "resend":
-        return resend_delivery_configured()
-    if provider == "smtp":
-        return smtp_delivery_configured()
-    return False
+    return smtp_delivery_configured()
 
 
 def send_smtp_email(recipient: str, subject: str, html: str) -> bool:
@@ -3011,63 +2997,10 @@ def send_smtp_email(recipient: str, subject: str, html: str) -> bool:
     return True
 
 
-class EmailProviderRejectedError(RuntimeError):
-    pass
-
-
-def send_resend_email(recipient: str, subject: str, html: str) -> bool:
-    if not recipient or not resend_delivery_configured():
-        logger.error("Resend email delivery is unavailable because the server configuration is incomplete.")
-        return False
-    payload = json.dumps(
-        {
-            "from": os.getenv("RESEND_FROM", "").strip(),
-            "to": [recipient],
-            "subject": subject,
-            "html": html,
-        }
-    ).encode("utf-8")
-    request = urllib.request.Request(
-        "https://api.resend.com/emails",
-        data=payload,
-        headers={
-            "Authorization": f"Bearer {os.getenv('RESEND_API_KEY', '').strip()}",
-            "Content-Type": "application/json",
-        },
-        method="POST",
-    )
-    try:
-        with urllib.request.urlopen(request, timeout=15) as response:
-            if not 200 <= response.status < 300:
-                raise OSError(f"Resend returned HTTP {response.status}")
-            response.read()
-    except urllib.error.HTTPError as error:
-        try:
-            provider_response = error.read().decode("utf-8", errors="replace")[:500]
-        except Exception:
-            provider_response = ""
-        logger.warning(
-            "Resend rejected an email (HTTP %s): %s",
-            error.code,
-            provider_response or "No provider response body",
-        )
-        sender = os.getenv("RESEND_FROM", "").strip()
-        if sender.lower() == "onboarding@resend.dev":
-            raise EmailProviderRejectedError(
-                "Resend rejected the test email. The onboarding@resend.dev test sender can only send to the email address registered with your Resend account. Verify a sending domain and set RESEND_FROM to a sender on that domain."
-            ) from None
-        raise EmailProviderRejectedError(
-            f"Resend rejected the test email (HTTP {error.code}). Check the sender domain, API key, and recipient in Resend."
-        ) from None
-    return True
-
-
 def send_email(recipient: str, subject: str, html: str) -> bool:
     if not recipient or not email_delivery_configured():
-        logger.error("Email delivery is unavailable because the server configuration is incomplete.")
+        logger.error("SMTP email delivery is unavailable because the server configuration is incomplete.")
         return False
-    if os.getenv("EMAIL_PROVIDER", "smtp").strip().lower() == "resend":
-        return send_resend_email(recipient, subject, html)
     return send_smtp_email(recipient, subject, html)
 
 
@@ -3852,7 +3785,7 @@ def send_account_test_email(authorization: str | None = Header(default=None)):
     if not email_delivery_configured():
         raise HTTPException(
             status_code=503,
-            detail="Email delivery is not configured. Set EMAIL_PROVIDER=resend with RESEND_API_KEY and RESEND_FROM, or configure SMTP, then restart the API.",
+            detail="SMTP is not configured. Set SMTP_HOST, SMTP_PORT, SMTP_USERNAME, and SMTP_PASSWORD in the backend environment, then restart the API.",
         )
     with closing(calendar_connection()) as connection, connection:
         ensure_registered_email(connection, user["id"])
@@ -3870,14 +3803,11 @@ def send_account_test_email(authorization: str | None = Header(default=None)):
             "AI Career Academy email test",
             f"<p>Hello {html.escape(user['name'])},</p><p>Your email notification settings are working.</p>",
         )
-    except EmailProviderRejectedError as delivery_error:
-        logger.warning("Resend rejected test email for user %s", user["id"])
-        raise HTTPException(status_code=502, detail=str(delivery_error)) from None
-    except (smtplib.SMTPException, OSError, ValueError):
+    except (smtplib.SMTPException, OSError, ValueError) as delivery_error:
         logger.exception("Test email delivery failed for user %s", user["id"])
         raise HTTPException(
             status_code=502,
-            detail="The email provider rejected the test message. Check the provider settings and API logs.",
+            detail=f"SMTP delivery failed ({type(delivery_error).__name__}): {delivery_error}",
         ) from None
     if not delivered:
         raise HTTPException(status_code=502, detail="The email provider did not accept the test message")

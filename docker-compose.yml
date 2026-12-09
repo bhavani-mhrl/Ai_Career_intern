@@ -10,8 +10,6 @@ services:
     environment:
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       EMAIL_PROVIDER: ${EMAIL_PROVIDER:-smtp}
-      RESEND_API_KEY: ${RESEND_API_KEY:-}
-      RESEND_FROM: ${RESEND_FROM:-}
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-587}
       SMTP_USERNAME: ${SMTP_USERNAME:-}

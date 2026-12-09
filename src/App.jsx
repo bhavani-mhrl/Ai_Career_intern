@@ -2238,7 +2238,7 @@ function SettingsPage() {
             <div className="account-notice"><strong>{account.name}</strong><span>Signed-in account · {account.email}</span></div>
             <p>Notifications use this registered email address. To protect your account, changing it requires a separate email-verification flow.</p>
             <div className="account-notice">
-              <strong>Email delivery {mailSettings?.email_delivery_ready ? 'is configured' : 'is not configured'}</strong>
+              <strong>SMTP settings {mailSettings?.email_delivery_ready ? 'are present' : 'are incomplete'}</strong>
               <span>{mailSettings?.registered_email ? `Calendar reminders are addressed to ${mailSettings.registered_email}.` : 'No registered notification email is available for this account.'}</span>
             </div>
             {!mailSettings?.email_delivery_ready && <p className="editor-note">Configure SMTP on the backend with EMAIL_PROVIDER=smtp, SMTP_HOST=smtp.gmail.com, SMTP_PORT=587, SMTP_USERNAME (your Gmail address), and SMTP_PASSWORD (a Google App Password). Render Free blocks outbound SMTP, so use a backend host that allows SMTP. Restart the API after changing these settings.</p>}
